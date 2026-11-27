@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080909">
+<title>AVF | M-Cloud</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080909;color:#eee;font-family:Tahoma,Arial,sans-serif}
+header{padding:22px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #252525}
+.logo{font-size:25px;font-weight:bold;letter-spacing:3px;color:#d6d6d6}
+.logo span{color:#a9a9a9}
+button{cursor:pointer;background:#d5d5d5;color:#111;border:0;border-radius:9px;padding:12px 19px;font-weight:bold}
+button:hover{background:#fff}
+.hero{text-align:center;padding:85px 20px 55px}
+.fox{font-size:75px;filter:grayscale(1);animation:float 3s infinite ease-in-out}
+@keyframes float{50%{transform:translateY(-12px)}}
+h1{font-size:clamp(35px,7vw,65px);margin:18px 0}
+.hero p{color:#999;line-height:2}
+section{max-width:950px;margin:35px auto;padding:25px}
+.panel{background:#111313;border:1px solid #292929;border-radius:18px;padding:25px;margin:18px 0}
+input{display:block;width:100%;padding:14px;margin:12px 0;background:#080909;color:white;border:1px solid #383838;border-radius:9px}
+h2{font-size:21px}
+.muted{color:#888;font-size:13px;line-height:2}
+#docs{display:grid;gap:12px}
+.doc{padding:16px;border:1px solid #303030;border-radius:10px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+footer{text-align:center;color:#666;padding:40px;border-top:1px solid #222}
+.hidden{display:none}
+.admin{border-color:#555}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">AVF <span> / M-CLOUD</span></div>
+<button onclick="document.querySelector('#archive').scrollIntoView({behavior:'smooth'})">ورود به آرشیو</button>
+</header>
+
+<div class="hero">
+<div class="fox">🦊</div>
+<h1>آرشیو آزاد دانش</h1>
+<p>دنیایی برای نگهداری، کشف و دسترسی به اسناد و مقالات</p>
+</div>
+
+<section>
+<div class="panel">
+<h2>ورود بازدیدکننده</h2>
+<p class="muted">برای ثبت بازدید، نام و سن خود را وارد کنید.</p>
+<input id="visitorName" placeholder="نام شما" maxlength="60">
+<input id="visitorAge" type="number" placeholder="سن" min="1" max="120">
+<button onclick="registerVisitor()">ثبت ورود</button>
+<p id="visitorMessage" class="muted"></p>
+</div>
+
+<div class="panel" id="archive">
+<h2>آرشیو اسناد و مقالات</h2>
+<p class="muted">اسناد منتشرشده در این بخش نمایش داده می‌شوند.</p>
+<div id="docs">در حال دریافت اسناد...</div>
+</div>
+
+<div class="panel admin">
+<h2>مدیریت Vision</h2>
+<input id="adminPassword" type="password" placeholder="رمز مدیریت">
+<input id="docTitle" placeholder="عنوان سند">
+<input id="docFile" type="file">
+<button onclick="uploadDocument()">بارگذاری سند</button>
+<button onclick="loadVisitors()">مشاهده بازدیدکنندگان</button>
+<p id="adminMessage" class="muted"></p>
+<div id="visitors"></div>
+</div>
+</section>
+
+<footer>AVF · M-CLOUD · KNOWLEDGE WITHOUT BORDERS</footer>
+
+<script>
+async function registerVisitor(){
+ const name=document.querySelector('#visitorName').value.trim();
+ const age=Number(document.querySelector('#visitorAge').value);
+ const msg=document.querySelector('#visitorMessage');
+ msg.textContent='در حال ثبت...';
+ try{
+  const r=await fetch('/api/visitor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,age})});
+  const d=await r.json();
+  msg.textContent=r.ok?'ورود شما ثبت شد. خوش آمدید!':d.error;
+ }catch(e){msg.textContent='ارتباط با سرور برقرار نشد.'}
+}
+async function loadDocs(){
+ const box=document.querySelector('#docs');
+ try{
+  const r=await fetch('/api/documents');
+  const docs=await r.json();
+  box.innerHTML='';
+  if(!docs.length){box.textContent='هنوز سندی منتشر نشده است.';return}
+  docs.forEach(d=>{
+   const el=document.createElement('div');el.className='doc';
+   const title=document.createElement('span');title.textContent=d.title;
+   const link=document.createElement('a');link.textContent='دریافت';
+   link.href='/api/file/'+encodeURIComponent(d.id);
+   link.style.color='#ddd';
+   el.append(title,link);box.append(el);
+  });
+ }catch(e){box.textContent='خطا در دریافت آرشیو'}
+}
+async function uploadDocument(){
+ const msg=document.querySelector('#adminMessage');
+ const file=document.querySelector('#docFile').files[0];
+ const title=document.querySelector('#docTitle').value.trim();
+ if(!file||!title){msg.textContent='عنوان و فایل را وارد کنید.';return}
+ const form=new FormData();form.append('file',file);form.append('title',title);
+ try{
+  const r=await fetch('/api/admin/upload',{method:'POST',headers:{'x-admin-password':document.querySelector('#adminPassword').value},body:form});
+  const d=await r.json();msg.textContent=r.ok?'سند با موفقیت ثبت شد.':d.error;
+  if(r.ok)loadDocs();
+ }catch(e){msg.textContent='خطا در اتصال'}
+}
+async function loadVisitors(){
+ const msg=document.querySelector('#adminMessage');
+ try{
+  const r=await fetch('/api/admin/visitors',{headers:{'x-admin-password':document.querySelector('#adminPassword').value}});
+  const d=await r.json();
+  if(!r.ok){msg.textContent=d.error;return}
+  document.querySelector('#visitors').textContent=d.map(v=>v.name+' | '+v.age+' سال | '+v.created_at).join('\n')||'بازدیدکننده‌ای ثبت نشده است.';
+ }catch(e){msg.textContent='خطا در اتصال'}
+}
+loadDocs();
+</script>
+</body>
+</html>
